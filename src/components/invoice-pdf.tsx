@@ -123,7 +123,7 @@ function InvoicePdfDocument({ view, qrs }: { view: Plain<InvoiceView>; qrs: Qrs 
           ))}
           <View style={s.row}>
             <Cell from={0} count={3}><Text style={[s.bold, s.right]}>TOTAL</Text></Cell>
-            <Cell from={3}><Text style={[s.bold, s.right]}>{formatQuantity(sum((l) => l.cartons))}</Text></Cell>
+            <Cell from={3}> </Cell>
             <Cell from={4}> </Cell>
             <Cell from={5}><Text style={[s.bold, s.right]}>{formatQuantity(sum((l) => l.quantity))}</Text></Cell>
             <Cell from={6} count={2}> </Cell>
@@ -135,7 +135,11 @@ function InvoicePdfDocument({ view, qrs }: { view: Plain<InvoiceView>; qrs: Qrs 
           {chargeRows.map((r, i) => (
             <View key={i} style={s.row} wrap={false}>
               <Cell from={0} count={3}><Text style={s.bold}>{r.label}</Text></Cell>
-              <Cell from={3} count={5}><Text style={s.right}>AMOUNT  {r.c ? formatAmount(r.c.taxableValue) : ""}</Text></Cell>
+              {r.c?.kind === "CARTON" ? <>
+                <Cell from={3}><Text style={s.right}>{formatQuantity(sum((l) => l.cartons))}</Text></Cell>
+                <Cell from={4}><Text style={s.right}>₹15</Text></Cell>
+                <Cell from={5} count={3}> </Cell>
+              </> : <Cell from={3} count={5}><Text style={s.right}>AMOUNT  {r.c ? formatAmount(r.c.taxableValue) : ""}</Text></Cell>}
               <Cell from={8}><Text style={s.right}>{r.c && Number(r.c.cgstAmount) ? formatAmount(r.c.cgstAmount) : " "}</Text></Cell>
               <Cell from={9}><Text style={s.right}>{r.c && Number(r.c.sgstAmount) ? formatAmount(r.c.sgstAmount) : " "}</Text></Cell>
               <Cell from={10}><Text style={s.right}>{r.c && Number(r.c.igstAmount) ? formatAmount(r.c.igstAmount) : " "}</Text></Cell>

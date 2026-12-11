@@ -303,7 +303,7 @@ export function BillSheet({ products, lines, filledLines, preview, charges, onCh
 
           <tr className="bg-neutral-50 font-bold">
             <td colSpan={3} className={`${td} px-2 py-1.5 text-right`}>TOTAL</td>
-            <td className={num}>{anyAmount ? formatQuantity(totalCartons.toDecimalPlaces(2)) : ""}</td>
+            <td className={num}></td>
             <td colSpan={4} className={td} />
             <td className={num}>{anyAmount && !interState ? formatAmount(sumOf((m) => m.cgst)) : ""}</td>
             <td className={num}>{anyAmount && !interState ? formatAmount(sumOf((m) => m.sgst)) : ""}</td>
@@ -314,14 +314,21 @@ export function BillSheet({ products, lines, filledLines, preview, charges, onCh
 
           {CHARGE_FIELDS.map((c) => {
             const money = chargeMoney.get(c.kind);
+            const isCarton = c.kind === "CARTON";
             return (
               <tr key={c.kind}>
                 <td colSpan={3} className={`${td} px-2 py-1 font-bold uppercase`}>{c.label}</td>
-                <td colSpan={2} className={`${td} px-2 text-right font-bold`}>AMOUNT</td>
-                <td colSpan={3} className={td}>
-                  <input id={`charge-${c.kind}`} aria-label={c.label} inputMode="decimal" placeholder="0.00" readOnly={c.kind === "CARTON"} className="w-full bg-transparent px-1 py-1.5 text-right outline-none focus:bg-yellow-50 read-only:cursor-default"
-                    value={chargeAmount(c.kind)} onChange={(e) => onCharges({ ...charges, [c.kind]: e.target.value })} onFocus={(e) => e.currentTarget.select()} />
-                </td>
+                {isCarton ? <>
+                  <td className={`${td} text-right tabular-nums`} aria-label="Total cartons for charge">{formatQuantity(totalCartons)}</td>
+                  <td className={`${td} text-right tabular-nums`}>₹15</td>
+                  <td colSpan={3} className={td}></td>
+                </> : <>
+                  <td colSpan={2} className={`${td} px-2 text-right font-bold`}>AMOUNT</td>
+                  <td colSpan={3} className={td}>
+                    <input id={`charge-${c.kind}`} aria-label={c.label} inputMode="decimal" placeholder="0.00" className="w-full bg-transparent px-1 py-1.5 text-right outline-none focus:bg-yellow-50"
+                      value={charges[c.kind]} onChange={(e) => onCharges({ ...charges, [c.kind]: e.target.value })} onFocus={(e) => e.currentTarget.select()} />
+                  </td>
+                </>}
                 <td className={num}>{money && c.kind !== "CARTON" && !interState ? formatAmount(money.cgst) : ""}</td>
                 <td className={num}>{money && c.kind !== "CARTON" && !interState ? formatAmount(money.sgst) : ""}</td>
                 <td className={num}>{money && c.kind !== "CARTON" && interState ? formatAmount(money.igst) : ""}</td>

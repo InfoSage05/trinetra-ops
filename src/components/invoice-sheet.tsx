@@ -96,7 +96,7 @@ export function InvoiceSheet({ view, qrs }: Props) {
           ))}
           <tr>
             <td colSpan={3} className={`${cell} text-right font-bold`}>TOTAL</td>
-            <td className={`${num} font-bold`}>{formatQuantity(totalCartons)}</td>
+            <td className={cell}></td>
             <td className={cell}></td>
             <td className={`${num} font-bold`}>{formatQuantity(totalQty)}</td>
             <td colSpan={2} className={cell}></td>
@@ -108,7 +108,11 @@ export function InvoiceSheet({ view, qrs }: Props) {
           {[...chargeRows.map((r) => ({ ...r, c: charge(r.kind) })), ...otherCharges.map((c) => ({ label: c.label.toUpperCase(), kind: c.kind, c }))].map((r, i) => (
             <tr key={`${r.kind}-${i}`}>
               <td colSpan={3} className={`${cell} font-bold`}>{r.label}</td>
-              <td colSpan={5} className={`${num}`}>{r.c ? <><span className="mr-2 font-bold">AMOUNT</span>{formatAmount(r.c.taxableValue)}</> : <span className="mr-2 font-bold">AMOUNT</span>}</td>
+              {r.kind === "CARTON" ? <>
+                <td className={num}>{formatQuantity(totalCartons)}</td>
+                <td className={num}>₹15</td>
+                <td colSpan={3} className={cell}></td>
+              </> : <td colSpan={5} className={`${num}`}>{r.c ? <><span className="mr-2 font-bold">AMOUNT</span>{formatAmount(r.c.taxableValue)}</> : <span className="mr-2 font-bold">AMOUNT</span>}</td>}
               <td className={num}>{r.c && Number(r.c.cgstAmount) ? formatAmount(r.c.cgstAmount) : ""}</td>
               <td className={num}>{r.c && Number(r.c.sgstAmount) ? formatAmount(r.c.sgstAmount) : ""}</td>
               <td className={num}>{r.c && Number(r.c.igstAmount) ? formatAmount(r.c.igstAmount) : ""}</td>

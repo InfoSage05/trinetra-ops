@@ -3,6 +3,7 @@ import type { BillableProduct } from "@/components/product-picker";
 import { linePieces, piecesPerUnit, type Line } from "@/components/bill-lines";
 import { D, round2 } from "@/lib/money";
 import { rateFor, type RateTier } from "@/lib/rates";
+import { taxOnTaxableValue } from "@/domain/tax";
 
 /** The rate for ONE PIECE used on a line: the typed rate (typed per patty/dozen/piece), else the chosen A/B/C rate. */
 export function lineRate(product: BillableProduct, line: Pick<Line, "rateChoice" | "unitPrice" | "unit">, billTier: RateTier): Decimal {
@@ -40,8 +41,8 @@ export function estimateLine(product: BillableProduct | undefined, line: Line | 
   const pieces = D(linePieces(line, product));
   if (!pieces.greaterThan(0)) return null;
   const total = round2(pieces.times(lineRate(product, line, billTier)));
-  const taxable = round2(total.div(D(1).plus(D(product.gstRate).div(100))));
-  return gstOn(taxable, D(product.gstRate), interState);
+  const tax = taxOnTaxableValue(total, D(product.gstRate), interState);
+  return { ex: total, inc: total, cgst: tax.cgstAmount, sgst: tax.sgstAmount, igst: tax.igstAmount };
 }
 
 /** A charge (carton, crate, freight) with GST at the highest rate among the items, as the server does by default. */

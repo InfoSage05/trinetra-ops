@@ -339,7 +339,11 @@ function BillFormInner({ products, businessStateCode, initialCustomer = null, in
                   {CHARGE_FIELDS.map((c) => (
                     <div key={c.kind} className="space-y-1">
                       <Label htmlFor={`charge-${c.kind}`} className="text-sm">{c.label}</Label>
-                      <Input id={`charge-${c.kind}`} className="h-12" inputMode="decimal" placeholder="0.00" value={chargeAmount(c.kind)} readOnly={c.kind === "CARTON"} onChange={(e) => setCharges({ ...charges, [c.kind]: e.target.value })} />
+                      {c.kind === "CARTON" ? <div className="grid grid-cols-3 gap-2">
+                        <Input aria-label="Total cartons" className="h-12" value={formatQuantity(lines.reduce((sum, line) => { try { return line.cartons.trim() ? sum.plus(D(line.cartons)) : sum; } catch { return sum; } }, D(0)))} readOnly />
+                        <Input aria-label="Rate per carton" className="h-12" value="₹15" readOnly />
+                        <Input id={`charge-${c.kind}`} aria-label="Total carton charge" className="h-12" value={chargeAmount(c.kind)} readOnly />
+                      </div> : <Input id={`charge-${c.kind}`} className="h-12" inputMode="decimal" placeholder="0.00" value={chargeAmount(c.kind)} onChange={(e) => setCharges({ ...charges, [c.kind]: e.target.value })} />}
                     </div>
                   ))}
                 </div>
