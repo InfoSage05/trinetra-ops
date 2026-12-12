@@ -25,8 +25,14 @@ describe("recordReturn", () => {
     const { owner, bill, lineId, product } = await world();
     const note = await recordReturn(owner, { billId: bill.id, reason: "Customer returned 2", lines: [{ billLineItemId: lineId, quantity: "2" }], idempotencyKey: "cn-key-0001" });
     expect(note.creditNoteNumber).toMatch(/^CN\/\d{4}\/00001$/);
-    expect([note.taxableTotal.toString(), note.cgstTotal.toString(), note.grandTotal.toString()]).toEqual(["300", "27", "354"]);
+    expect([note.taxableTotal.toString(), note.cgstTotal.toString(), note.grandTotal.toString()]).toEqual(["254.24", "22.88", "300"]);
     expect((await getCurrentStock(prisma, product.id)).toFixed(2)).toBe("92.00");
+  });
+
+  it("never refunds more than was paid: returning goods paid for 750 credits exactly 750", async () => {
+    const { owner, bill, lineId } = await world(); // 10 x 150 inclusive = 1500
+    const note = await recordReturn(owner, { billId: bill.id, reason: "Half returned", lines: [{ billLineItemId: lineId, quantity: "5" }], idempotencyKey: "cn-key-750" });
+    expect([note.grandTotal.toString(), note.taxableTotal.toString(), note.taxTotal.toString()]).toEqual(["750", "635.6", "114.4"]);
   });
 
   it("does not restock damaged goods when restock is false", async () => {
@@ -40,7 +46,7 @@ describe("recordReturn", () => {
     await recordPayment(owner, { billId: bill.id, amount: "500", method: "CASH", idempotencyKey: "cn-pay-0001" });
     await recordReturn(owner, { billId: bill.id, reason: "Returned 2", lines: [{ billLineItemId: lineId, quantity: "2" }], idempotencyKey: "cn-key-0003" });
     const summary = await getPaymentSummary(prisma, bill.id);
-    expect([summary.netReceivable.toFixed(2), summary.amountDue.toFixed(2), summary.status]).toEqual(["1416.00", "916.00", "PARTIAL"]);
+    expect([summary.netReceivable.toFixed(2), summary.amountDue.toFixed(2), summary.status]).toEqual(["1200.00", "700.00", "PARTIAL"]);
   });
 
   it("never returns more than was billed", async () => {
@@ -51,7 +57,7 @@ describe("recordReturn", () => {
   });
 
   it("credits exactly the invoiced taxable value across several partial returns", async () => {
-    // 3 x 10.00 - 0.01 discount = 29.99 taxable; per-unit 9.99666...
+    // 3 x 10.00 - 0.01 discount = 29.99 inclusive (25.42 taxable); per-unit 9.99666...
     const w = await setupBillingWorld();
     const bill = await createBill(w.owner, {
       customerId: w.customer.id, placeOfSupply: "21", idempotencyKey: "cn-bill-0002",
@@ -62,7 +68,7 @@ describe("recordReturn", () => {
       await recordReturn(w.owner, { billId: bill.id, reason: "unit", lines: [{ billLineItemId: lineId, quantity: "1" }], idempotencyKey: `cn-key-round-${k}` });
     }
     const lines = await prisma.creditNoteLine.findMany({ where: { billLineItemId: lineId } });
-    expect(sumDecimals(lines.map((l) => l.taxableValue)).toFixed(2)).toBe("29.99");
+    expect(sumDecimals(lines.map((l) => l.taxableValue)).toFixed(2)).toBe("25.42");
   });
 
   it("rejects items from other bills, replays by key, and blocks workers", async () => {

@@ -35,7 +35,7 @@ describe("sales report", () => {
     const { owner, a, b, range } = await world();
     const report = await getSalesReport(owner, range);
     expect(report.billCount).toBe(2);
-    expect(report.taxable.toString()).toBe("400"); // 200 + 100 freight + 100
+    expect(report.taxable.toString()).toBe("358.78"); // 169.49 + 100 freight + 89.29 (rates are GST-inclusive)
     expect(report.billed.toString()).toBe(a.grandTotal.plus(b.grandTotal).toString());
     expect(report.byProduct.map((p) => p.name).sort()).toEqual(["Diya", "Rose Candle"]);
     expect(report.byCustomer[0].total.greaterThanOrEqualTo(report.byCustomer[1].total)).toBe(true);
@@ -111,13 +111,13 @@ describe("GST exports", () => {
     const rose18 = rows.find((r) => r[0] === "3406" && r[1] === "18.00")!;
     const diya12 = rows.find((r) => r[0] === "3406" && r[1] === "12.00")!;
     const charges = rows.find((r) => r[0] === "CHARGES")!;
-    expect(rose18[4]).toBe("200.00");
-    expect(diya12[4]).toBe("100.00");
+    expect(rose18[4]).toBe("169.49");
+    expect(diya12[4]).toBe("89.29");
     expect(charges[4]).toBe("100.00");
 
     await recordReturn(owner, { billId: a.id, reason: "broken", lines: [{ billLineItemId: a.lineItems[0].id, quantity: "10" }], idempotencyKey: "sr-cn-0003" });
     const net = (await hsnSummaryCsv(owner, range)).split("\r\n").map((l) => l.split(",")).find((r) => r[0] === "3406" && r[1] === "18.00")!;
-    expect(net[4]).toBe("100.00"); // half the cartons came back
+    expect(net[4]).toBe("84.74"); // half the cartons came back: 169.49 less 84.75
   });
 
   it("refuses an export with nothing in it, and workers", async () => {

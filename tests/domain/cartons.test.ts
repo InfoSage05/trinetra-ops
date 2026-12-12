@@ -89,7 +89,7 @@ describe("extra charges (carton, crate, freight)", () => {
     { productId: masjid.id, cartons: "1" }, // 40 x 5.00 = 200.00 @ 12%
   ];
 
-  it("adds charges to the taxable value, taxed at the highest item rate unless set", async () => {
+  it("adds charges as entered, without GST", async () => {
     const { owner, customer, birthday, masjid } = await world();
     const bill = await createBill(owner, {
       customerId: customer.id, placeOfSupply: "21", idempotencyKey: "ch-bill-0001", lines: twoLines(birthday, masjid),
@@ -97,22 +97,22 @@ describe("extra charges (carton, crate, freight)", () => {
     });
     const charges = await prisma.billCharge.findMany({ where: { billId: bill.id }, orderBy: { chargeNo: "asc" } });
     expect(charges.map((c) => [c.kind, c.taxableValue.toString(), c.gstRate.toString(), c.cgstAmount.toString()])).toEqual([
-      ["CARTON", "100", "18", "9"], ["FREIGHT", "50", "5", "1.25"],
+      ["CARTON", "100", "0", "0"], ["FREIGHT", "50", "0", "0"],
     ]);
     expect([bill.taxableTotal, bill.cgstTotal, bill.sgstTotal, bill.taxTotal, bill.roundOff, bill.grandTotal].map(String))
-      .toEqual(["470", "33.05", "33.05", "66.1", "-0.1", "536"]);
-    // gross - discount = taxable still holds with charges included
-    expect(Number(bill.grossTotal) - Number(bill.discountTotal)).toBe(Number(bill.taxableTotal));
+      .toEqual(["430.26", "19.88", "19.86", "39.74", "0", "470"]);
+    // rates are GST-inclusive: gross - discount = taxable + tax, with charges included
+    expect(Number(bill.grossTotal) - Number(bill.discountTotal)).toBe(Number(bill.taxableTotal) + Number(bill.taxTotal));
   });
 
-  it("charges IGST on charges for inter-state supply", async () => {
+  it("charges no GST on charges for inter-state supply", async () => {
     const { owner, customer, birthday, masjid } = await world();
     const bill = await createBill(owner, {
       customerId: customer.id, placeOfSupply: MAHARASHTRA, idempotencyKey: "ch-bill-0002", lines: twoLines(birthday, masjid),
       charges: [{ kind: "CRATE", amount: "100" }],
     });
     const [crate] = await prisma.billCharge.findMany({ where: { billId: bill.id } });
-    expect([crate.cgstAmount.toString(), crate.igstAmount.toString()]).toEqual(["0", "18"]);
+    expect([crate.cgstAmount.toString(), crate.igstAmount.toString()]).toEqual(["0", "0"]);
   });
 
   it("rejects duplicate carton/crate/freight rows and non-positive amounts", async () => {
@@ -137,7 +137,7 @@ describe("extra charges (carton, crate, freight)", () => {
     expect(view.lines[0].qtyPerCarton).toBe(12);
 
     const note = await recordReturn(owner, { billId: bill.id, reason: "x", lines: [{ billLineItemId: bill.lineItems[0].id, quantity: "6" }], idempotencyKey: "ch-cn-0001" });
-    expect(note.grandTotal.toFixed(2)).toBe("70.80"); // 6 x 10 = 60 + 18% only; the charge is not credited
+    expect(note.grandTotal.toFixed(2)).toBe("60.00"); // 6 x 10 = 60 inclusive of GST; the charge is not credited
   });
 });
 

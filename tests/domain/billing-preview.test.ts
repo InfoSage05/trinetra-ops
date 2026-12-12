@@ -16,7 +16,7 @@ describe("previewBill", () => {
     expect(preview.interState).toBe(false);
     expect(preview.hasShortfall).toBe(false);
     expect(s(preview.lines[0].availableBefore)).toBe("100.00");
-    expect([s(preview.cgstTotal), s(preview.sgstTotal), s(preview.grandTotal)]).toEqual(["135.00", "135.00", "1770.00"]);
+    expect([s(preview.cgstTotal), s(preview.sgstTotal), s(preview.grandTotal)]).toEqual(["114.41", "114.40", "1500.00"]);
   });
 
   it("charges IGST when the place of supply is another state", async () => {
@@ -24,7 +24,7 @@ describe("previewBill", () => {
     const preview = await previewBill(owner, { customerId: customer.id, placeOfSupply: MAHARASHTRA, lines: [{ productId: product.id, quantity: "10" }] });
     expect(preview.interState).toBe(true);
     expect(preview.placeOfSupplyName).toBe("Maharashtra");
-    expect(s(preview.igstTotal)).toBe("270.00");
+    expect(s(preview.igstTotal)).toBe("228.81");
   });
 
   it("detects a shortfall across two lines of the same product", async () => {
@@ -47,7 +47,7 @@ describe("previewBill", () => {
       customerId: customer.id, placeOfSupply: "21",
       lines: [{ productId: product.id, quantity: "10", unitPrice: "140", discountAmount: "100" }],
     });
-    expect([s(preview.lines[0].taxableValue), s(preview.grandTotal)]).toEqual(["1300.00", "1534.00"]);
+    expect([s(preview.lines[0].taxableValue), s(preview.grandTotal)]).toEqual(["1101.69", "1300.00"]);
   });
 
   it("explains what is missing or wrong", async () => {

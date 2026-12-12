@@ -53,8 +53,8 @@ describe("three rates per item", () => {
     const { owner, item } = await world();
     const customer = await makeCustomer({ name: "Dozen buyer" });
     const line = (quantity: string, unitPrice: string) => previewBill(owner, { customerId: customer.id, placeOfSupply: "21", lines: [{ productId: item.id, quantity, unitPrice }] });
-    expect((await line("12", "8.3333")).lines[0].taxableValue.toString()).toBe("100"); // 100 a dozen: 12 pieces at 8.3333
-    expect((await line("60", "33.3333")).lines[0].taxableValue.toString()).toBe("2000"); // 1000 a patty: 60 pieces = 2 patty
+    expect((await line("12", "8.3333")).lines[0].lineTotal.toString()).toBe("100"); // 100 a dozen: 12 pieces at 8.3333
+    expect((await line("60", "33.3333")).lines[0].lineTotal.toString()).toBe("2000"); // 1000 a patty: 60 pieces = 2 patty
     await expect(line("12", "8.33333")).rejects.toBeInstanceOf(ValidationError); // 5 decimals is too many
   });
 

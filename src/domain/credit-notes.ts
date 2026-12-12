@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type Decimal from "decimal.js";
 import { prisma } from "@/lib/db";
 import type { CreditNote, CreditNoteLine } from "@/generated/prisma/client";
 import { requireRole, type Session } from "@/lib/auth";
@@ -7,7 +8,7 @@ import { D, ZERO, formatQuantity, round2, toFixed2 } from "@/lib/money";
 import { financialYearOf } from "@/lib/time";
 import { entityId, idempotencyKey, parseInput, quantity, requiredText } from "@/lib/validation";
 import { isUniqueConstraintError } from "@/lib/prisma-errors";
-import { computeTotals, isInterState, taxOnTaxableValue } from "@/domain/tax";
+import { computeTotals, isInterState } from "@/domain/tax";
 import { allocateNumber } from "@/domain/numbering";
 import { requireBusinessProfile } from "@/domain/settings";
 import { writeLedgerEntry } from "@/domain/stock";
@@ -67,13 +68,22 @@ export async function recordReturn(session: Session | null, rawInput: unknown): 
           ? D(original.taxableValue).minus(already.taxable) // last return of this line: exact remainder
           : round2(D(original.taxableValue).div(D(original.quantity)).times(qty));
         // Last return reverses exactly the tax that is still outstanding, so credits never exceed what was charged.
-        const tax = finalReturn
-          ? {
-              cgstAmount: D(original.cgstAmount).minus(already.cgst),
-              sgstAmount: D(original.sgstAmount).minus(already.sgst),
-              igstAmount: D(original.igstAmount).minus(already.igst),
-            }
-          : taxOnTaxableValue(taxableValue, original.gstRate, interState);
+        // Earlier returns take their share of what the customer actually paid (the GST-inclusive line total) and
+        // split it into taxable value and tax, so a refund can never exceed the price paid for those pieces.
+        let tax: { cgstAmount: Decimal; sgstAmount: Decimal; igstAmount: Decimal };
+        if (finalReturn) {
+          tax = {
+            cgstAmount: D(original.cgstAmount).minus(already.cgst),
+            sgstAmount: D(original.sgstAmount).minus(already.sgst),
+            igstAmount: D(original.igstAmount).minus(already.igst),
+          };
+        } else {
+          const paidShare = round2(D(original.lineTotal).div(D(original.quantity)).times(qty));
+          const taxShare = paidShare.minus(taxableValue);
+          tax = interState
+            ? { cgstAmount: ZERO, sgstAmount: ZERO, igstAmount: taxShare }
+            : { cgstAmount: round2(taxShare.div(2)), sgstAmount: taxShare.minus(round2(taxShare.div(2))), igstAmount: ZERO };
+        }
         return { original, qty, taxableValue, finalReturn, ...tax, lineTotal: taxableValue.plus(tax.cgstAmount).plus(tax.sgstAmount).plus(tax.igstAmount) };
       });
 

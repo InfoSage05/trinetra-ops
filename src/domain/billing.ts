@@ -153,7 +153,7 @@ export async function computeBill(db: Db, draft: BillDraft) {
   });
 
   const preview: BillPreview = {
-    ...computeTotals([...lines, ...charges.map((c) => ({ ...c, grossAmount: c.taxableValue, discountAmount: ZERO }))], true),
+    ...computeTotals([...lines, ...charges.map((c) => ({ ...c, grossAmount: c.taxableValue, discountAmount: ZERO }))]),
     customerId: customer.id, customerName: customer.name,
     placeOfSupply: draft.placeOfSupply, placeOfSupplyName: stateName(draft.placeOfSupply),
     interState, rateTier, hasShortfall: lines.some((l) => l.shortfallQuantity !== null), lines, charges,
