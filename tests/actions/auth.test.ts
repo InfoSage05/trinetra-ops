@@ -4,6 +4,7 @@ import { loginAction, changePasswordAction } from "@/actions/auth";
 import { resetDb } from "../helpers/db";
 import { makeUser } from "../helpers/factories";
 
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.5, 10.0.0.1" }) }));
 vi.mock("@/lib/session", () => ({ getSession: vi.fn(), setSessionCookie: vi.fn(), clearSessionCookie: vi.fn() }));
 
 describe("auth actions", () => {

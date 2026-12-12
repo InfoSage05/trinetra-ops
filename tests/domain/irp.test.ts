@@ -81,3 +81,27 @@ describe("IRP queue", () => {
     expect(await ok.json()).toMatchObject({ accepted: 1 });
   });
 });
+
+describe("submit right after saving", () => {
+  beforeEach(resetDb);
+
+  it("sends only that bill's e-invoice now, and leaves it queued when the provider fails", async () => {
+    const { submitIrpForBill } = await import("@/domain/irp");
+    const { bill, owner, product } = await queuedB2BBill();
+    const customer = await prisma.customer.findFirstOrThrow({ where: { gstin: { not: null } } });
+    const other = await createBill(owner, { customerId: customer.id, placeOfSupply: "21", idempotencyKey: "irp-bill-0002", lines: [{ productId: product.id, quantity: "1" }] });
+
+    await submitIrpForBill(bill.id, new MockIrpClient("throw"));
+    expect((await jobFor(bill.id)).status).toBe("FAILED");
+
+    await prisma.irpSubmission.update({ where: { billId: bill.id }, data: { status: "PENDING", nextAttemptAt: new Date() } });
+    expect(await submitIrpForBill(bill.id, new MockIrpClient("accept"))).toMatchObject({ claimed: 1, accepted: 1 });
+    expect((await jobFor(bill.id)).status).toBe("ACCEPTED");
+    expect((await jobFor(other.id)).status).toBe("PENDING"); // untouched
+  });
+
+  it("does nothing when e-invoicing is disabled", async () => {
+    const { submitIrpForBill } = await import("@/domain/irp");
+    expect(await submitIrpForBill("anything", null)).toBeNull();
+  });
+});

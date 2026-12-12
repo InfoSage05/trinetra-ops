@@ -22,6 +22,7 @@ export async function getInvoiceView(session: Session | null, billId: string) {
       payments: { orderBy: { paidAt: "asc" } },
       creditNotes: { orderBy: { noteDate: "asc" }, include: { lines: true } },
       irpSubmission: true,
+      cancellation: true,
     },
   });
   if (!bill) throw new NotFoundError("Bill");
@@ -106,6 +107,7 @@ export async function getInvoiceView(session: Session | null, billId: string) {
     terms: profile?.invoiceTerms ?? null,
     termsLines: splitLines(profile?.invoiceTerms),
     notes: bill.notes,
+    cancelled: bill.cancellation ? { at: formatDateIN(bill.cancellation.cancelledAt), reason: bill.cancellation.reason } : null,
   };
 }
 

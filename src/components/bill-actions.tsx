@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { downloadBillPdf } from "@/lib/client/download-bill";
-import { DeleteBillButton } from "@/components/delete-bill-button";
+import { CancelBillButton } from "@/components/cancel-bill-button";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -69,26 +69,28 @@ export function BillActions({ view }: { view: Plain<InvoiceView> }) {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto">{view.invoiceNumber}</h1>
+        {view.cancelled && <Badge variant="destructive">Cancelled {view.cancelled.at}</Badge>}
         <Badge variant={view.payment.status === "PAID" ? "success" : "destructive"}>
           {view.payment.status === "PAID" ? "Paid" : `Due ${formatINR(view.payment.amountDue)}`}
         </Badge>
         {view.irp && <Badge variant={view.irp.status === "ACCEPTED" ? "success" : "outline"}>e-Invoice: {view.irp.status.toLowerCase()}</Badge>}
       </div>
       <div className="flex flex-wrap gap-2">
-        {due.greaterThan(0) && <Button onClick={() => { setAmount(view.payment.amountDue); setPayOpen(true); }}>Record payment</Button>}
+        {!view.cancelled && due.greaterThan(0) && <Button onClick={() => { setAmount(view.payment.amountDue); setPayOpen(true); }}>Record payment</Button>}
         {due.isNegative() && <Button variant="destructive" onClick={() => { setAmount(view.payment.amountDue); setPayOpen(true); }}>Record refund ({formatINR(due.abs())})</Button>}
-        <Button variant="outline" onClick={() => setReturnOpen(true)}>Return items</Button>
+        {!view.cancelled && <Button variant="outline" onClick={() => setReturnOpen(true)}>Return items</Button>}
         <Link className={linkButton()} href={`/customers/${view.customer.id}`}>Customer</Link>
         <a className={linkButton()} href={`/print/bills/${view.id}?format=a4`} target="_blank" rel="noreferrer">Print A4</a>
         <a className={linkButton()} href={`/print/bills/${view.id}?format=thermal`} target="_blank" rel="noreferrer">Print receipt</a>
         <a className={linkButton()} href={`/api/bills/${view.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
-        <DeleteBillButton billId={view.id} invoiceNumber={view.invoiceNumber} customerName={view.customer.name} goToBills />
+        {!view.cancelled && <CancelBillButton billId={view.id} invoiceNumber={view.invoiceNumber} customerName={view.customer.name} />}
         <Button variant="outline" onClick={async () => toast((await downloadBillPdf(view.id, view.invoiceNumber)) ? "PDF saved on this device (see your Downloads)." : "Could not save the PDF. Try the PDF button.")}>Save PDF to this device</Button>
         <a className={linkButton()} href={share} target="_blank" rel="noreferrer">WhatsApp</a>
         {view.irp && (view.irp.status === "FAILED" || view.irp.status === "REJECTED") && (
           <Button variant="destructive" onClick={async () => { if (await callAction(retryIrpAction({ submissionId: view.irp!.submissionId, billId: view.id }), { success: "Queued for retry" })) router.refresh(); }}>Retry e-invoice</Button>
         )}
       </div>
+      {view.cancelled && <p className="text-sm text-destructive">This bill was cancelled{view.cancelled.reason ? `: ${view.cancelled.reason}` : "."} Its number stays used.</p>}
       {view.irp?.lastError && <p className="text-sm text-destructive">e-Invoice problem: {view.irp.lastError}</p>}
       {view.creditNotes.length > 0 && (
         <p className="text-sm text-muted-foreground">

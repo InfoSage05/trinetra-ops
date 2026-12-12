@@ -5,7 +5,7 @@ import { getSession } from "@/lib/session";
 import { recordPayment } from "@/domain/payments";
 import { recordReturn } from "@/domain/credit-notes";
 import { retryIrpSubmission } from "@/domain/irp";
-import { deleteBill } from "@/domain/bill-deletion";
+import { cancelBill } from "@/domain/bill-cancel";
 
 function refresh(billId?: unknown) {
   if (typeof billId === "string") revalidatePath(`/bills/${billId}`);
@@ -24,9 +24,9 @@ export async function retryIrpAction(input: { submissionId: string; billId: stri
   return runAction(async () => { const r = await retryIrpSubmission(await getSession(), input); refresh(input.billId); return r; });
 }
 
-export async function deleteBillAction(input: unknown) {
+export async function cancelBillAction(input: unknown) {
   return runAction(async () => {
-    const result = await deleteBill(await getSession(), input);
+    const result = await cancelBill(await getSession(), input);
     for (const p of ["/bills", "/dashboard", "/reports", "/inventory", "/orders"]) revalidatePath(p);
     return result;
   });
