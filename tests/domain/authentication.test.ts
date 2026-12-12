@@ -43,3 +43,26 @@ describe("authenticate", () => {
     expect((await authenticate("9876543210", "secret-pass-1", later)).ok).toBe(true);
   });
 });
+
+describe("per-IP login limit", () => {
+  beforeEach(resetDb);
+
+  it("blocks an address after too many wrong attempts, even for a different or correct account, and other addresses are unaffected", async () => {
+    const { MAX_FAILED_LOGINS_PER_IP } = await import("@/domain/authentication");
+    await createUser();
+    const now = new Date();
+    for (let i = 0; i < MAX_FAILED_LOGINS_PER_IP; i++) await authenticate(`90000000${String(i).padStart(2, "0")}`, "nope", now, "203.0.113.9");
+    const blocked = await authenticate("9876543210", "secret-pass-1", now, "203.0.113.9");
+    expect(blocked.ok).toBe(false);
+    expect(blocked.ok === false && blocked.error).toMatch(/Too many wrong attempts from this device/);
+    expect((await authenticate("9876543210", "secret-pass-1", now, "198.51.100.7")).ok).toBe(true);
+  });
+
+  it("lets the address try again once the window has passed", async () => {
+    const { MAX_FAILED_LOGINS_PER_IP } = await import("@/domain/authentication");
+    await createUser();
+    const then = new Date(Date.now() - 20 * 60_000);
+    for (let i = 0; i < MAX_FAILED_LOGINS_PER_IP; i++) await authenticate("9111111111", "nope", then, "203.0.113.9");
+    expect((await authenticate("9876543210", "secret-pass-1", new Date(), "203.0.113.9")).ok).toBe(true);
+  });
+});

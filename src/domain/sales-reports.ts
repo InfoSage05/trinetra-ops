@@ -36,14 +36,14 @@ const sum = (v: Prisma.Decimal | null | undefined): Money => D(v ?? 0);
 export async function getSalesReport(session: Session | null, rawInput: unknown) {
   requireRole(session, ["OWNER"]);
   const { from, to, start, end } = parseRange(rawInput);
-  const billWhere = { billDate: { gte: start, lt: end } };
+  const billWhere = { billDate: { gte: start, lt: end }, cancellation: null };
 
   const [bills, credits, byDay, byProduct, byCustomer] = await Promise.all([
     prisma.bill.aggregate({ where: billWhere, _count: true, _sum: { taxableTotal: true, cgstTotal: true, sgstTotal: true, igstTotal: true, roundOff: true, grandTotal: true } }),
     prisma.creditNote.aggregate({ where: { noteDate: { gte: start, lt: end } }, _count: true, _sum: { taxableTotal: true, taxTotal: true, grandTotal: true } }),
     prisma.$queryRaw<{ day: string; bills: number; total: string }[]>(Prisma.sql`
       SELECT to_char(("billDate" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') AS day, COUNT(*)::int AS bills, SUM("grandTotal")::text AS total
-      FROM bills WHERE "billDate" >= ${start} AND "billDate" < ${end} GROUP BY 1 ORDER BY 1`),
+      FROM bills WHERE NOT EXISTS (SELECT 1 FROM bill_cancellations bc WHERE bc."billId" = bills.id) AND "billDate" >= ${start} AND "billDate" < ${end} GROUP BY 1 ORDER BY 1`),
     prisma.billLineItem.groupBy({
       by: ["productId", "productName"], where: { bill: billWhere },
       _sum: { quantity: true, taxableValue: true, lineTotal: true },
@@ -145,7 +145,7 @@ export async function salesRegisterCsv(session: Session | null, rawInput: unknow
   requireRole(session, ["OWNER"]);
   const { start, end } = parseRange(rawInput);
   const [bills, notes] = await Promise.all([
-    prisma.bill.findMany({ where: { billDate: { gte: start, lt: end } }, orderBy: { billDate: "asc" } }),
+    prisma.bill.findMany({ where: { billDate: { gte: start, lt: end }, cancellation: null }, orderBy: { billDate: "asc" } }),
     prisma.creditNote.findMany({ where: { noteDate: { gte: start, lt: end } }, orderBy: { noteDate: "asc" }, include: { bill: true } }),
   ]);
   const rows: (string | number)[][] = [[
@@ -169,11 +169,11 @@ export async function hsnSummaryCsv(session: Session | null, rawInput: unknown):
   const { start, end } = parseRange(rawInput);
   const [lines, charges, noteLines] = await Promise.all([
     prisma.billLineItem.groupBy({
-      by: ["hsnCode", "gstRate", "unit"], where: { bill: { billDate: { gte: start, lt: end } } },
+      by: ["hsnCode", "gstRate", "unit"], where: { bill: { billDate: { gte: start, lt: end }, cancellation: null } },
       _sum: { quantity: true, taxableValue: true, cgstAmount: true, sgstAmount: true, igstAmount: true },
     }),
     prisma.billCharge.groupBy({
-      by: ["gstRate"], where: { bill: { billDate: { gte: start, lt: end } } },
+      by: ["gstRate"], where: { bill: { billDate: { gte: start, lt: end }, cancellation: null } },
       _sum: { taxableValue: true, cgstAmount: true, sgstAmount: true, igstAmount: true },
     }),
     prisma.creditNoteLine.findMany({

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/db";
 import type { CreditNote, CreditNoteLine } from "@/generated/prisma/client";
 import { requireRole, type Session } from "@/lib/auth";
-import { NotFoundError, ValidationError } from "@/lib/errors";
+import { DomainError, NotFoundError, ValidationError } from "@/lib/errors";
 import { D, ZERO, formatQuantity, round2, toFixed2 } from "@/lib/money";
 import { financialYearOf } from "@/lib/time";
 import { entityId, idempotencyKey, parseInput, quantity, requiredText } from "@/lib/validation";
@@ -40,6 +40,7 @@ export async function recordReturn(session: Session | null, rawInput: unknown): 
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "bills" WHERE "id" = ${input.billId} FOR UPDATE`;
       if (locked.length === 0) throw new NotFoundError("Bill");
       const bill = await tx.bill.findUniqueOrThrow({ where: { id: input.billId }, include: { lineItems: true } });
+      if (await tx.billCancellation.findUnique({ where: { billId: bill.id } })) throw new DomainError("CANCELLED", `${bill.invoiceNumber} is cancelled, so nothing can be returned on it.`);
       const profile = await requireBusinessProfile(tx);
 
       const previous = await tx.creditNoteLine.groupBy({

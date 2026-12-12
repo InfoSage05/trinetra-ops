@@ -50,7 +50,7 @@ export async function getOwnerDashboard(session: Session | null) {
   requireRole(session, ["OWNER"]);
   const { start, end } = istDayRange();
   const [todayBills, outstanding, stock, irpIssues, pendingCounts, orderReminders] = await Promise.all([
-    prisma.bill.findMany({ where: { billDate: { gte: start, lt: end } }, select: { grandTotal: true } }),
+    prisma.bill.findMany({ where: { billDate: { gte: start, lt: end }, cancellation: null }, select: { grandTotal: true } }),
     listOutstandingBills(prisma),
     getStockOverview(session, {}),
     prisma.irpSubmission.findMany({
@@ -106,7 +106,7 @@ export async function listBillsPage(session: Session | null, rawInput: unknown =
   const where = input.search
     ? { OR: [{ invoiceNumber: { contains: input.search, mode: "insensitive" as const } }, { customerName: { contains: input.search, mode: "insensitive" as const } }] }
     : {};
-  const select = { id: true, invoiceNumber: true, billDate: true, customerName: true, grandTotal: true } as const;
+  const select = { id: true, invoiceNumber: true, billDate: true, customerName: true, grandTotal: true, cancellation: { select: { id: true } } } as const;
   const matches = (status: PaymentStatus) =>
     !input.status || (input.status === "DUE" ? status !== "PAID" : status === input.status);
 
@@ -172,7 +172,7 @@ export async function getCustomerDetail(session: Session | null, id: string) {
   const customer = await prisma.customer.findUnique({ where: { id } });
   if (!customer) throw new NotFoundError("Customer");
   const bills = await prisma.bill.findMany({
-    where: { customerId: id }, orderBy: { billDate: "desc" },
+    where: { customerId: id, cancellation: null }, orderBy: { billDate: "desc" },
     select: { id: true, invoiceNumber: true, billDate: true, grandTotal: true },
   });
   const summaries = await getPaymentSummaries(prisma, bills.map((b) => b.id));

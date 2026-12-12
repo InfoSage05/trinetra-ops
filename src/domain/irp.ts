@@ -80,15 +80,17 @@ async function buildDocument(submissionId: string): Promise<IrpDocument> {
   throw new Error(`IRP submission ${submissionId} has no linked document`);
 }
 
-export async function submitPendingIrpJobs(client: IrpClient, opts: { now?: Date; limit?: number } = {}) {
+export async function submitPendingIrpJobs(client: IrpClient, opts: { now?: Date; limit?: number; billId?: string } = {}) {
+  const onlyBill = opts.billId ?? null;
   const now = opts.now ?? new Date();
   const staleBefore = new Date(now.getTime() - STALE_SUBMITTING_MS);
   const claimed = await prisma.$queryRaw<{ id: string }[]>`
     UPDATE "irp_submissions" SET "status" = 'SUBMITTING', "updatedAt" = ${now}
     WHERE "id" IN (
       SELECT "id" FROM "irp_submissions"
-      WHERE ("status" IN ('PENDING', 'FAILED') AND "nextAttemptAt" <= ${now} AND "attemptCount" < ${IRP_MAX_ATTEMPTS})
-         OR ("status" = 'SUBMITTING' AND "updatedAt" < ${staleBefore})
+      WHERE (("status" IN ('PENDING', 'FAILED') AND "nextAttemptAt" <= ${now} AND "attemptCount" < ${IRP_MAX_ATTEMPTS})
+         OR ("status" = 'SUBMITTING' AND "updatedAt" < ${staleBefore}))
+        AND (${onlyBill}::text IS NULL OR "billId" = ${onlyBill}::text)
       ORDER BY "createdAt"
       LIMIT ${opts.limit ?? 20}
       FOR UPDATE SKIP LOCKED
@@ -134,4 +136,21 @@ export async function retryIrpSubmission(session: Session | null, rawInput: unkn
   });
   if (result.count === 0) throw new DomainError("NOT_RETRYABLE", "Only failed or rejected e-invoices can be retried.");
   return { queued: true };
+}
+
+/**
+ * Sends one bill's e-invoice right after it is saved, so the owner does not wait for the nightly job. Never throws:
+ * a failure just leaves the job queued (the nightly job retries it with backoff).
+ */
+export async function submitIrpForBill(billId: string, client: IrpClient | null = getIrpClientSafe()) {
+  if (!client) return null;
+  try {
+    return await submitPendingIrpJobs(client, { billId, limit: 1 });
+  } catch {
+    return null;
+  }
+}
+
+function getIrpClientSafe(): IrpClient | null {
+  try { return getIrpClient(); } catch { return null; }
 }

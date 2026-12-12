@@ -17,7 +17,7 @@ export type PaymentSummary = {
 export async function getPaymentSummaries(db: Db, billIds: string[]): Promise<Map<string, PaymentSummary>> {
   if (billIds.length === 0) return new Map();
   const [bills, paid, credited] = await Promise.all([
-    db.bill.findMany({ where: { id: { in: billIds } }, select: { id: true, grandTotal: true } }),
+    db.bill.findMany({ where: { id: { in: billIds } }, select: { id: true, grandTotal: true, cancellation: { select: { id: true } } } }),
     db.paymentLogEntry.groupBy({ by: ["billId"], where: { billId: { in: billIds } }, _sum: { amount: true } }),
     db.creditNote.groupBy({ by: ["billId"], where: { billId: { in: billIds } }, _sum: { grandTotal: true } }),
   ]);
@@ -28,7 +28,8 @@ export async function getPaymentSummaries(db: Db, billIds: string[]): Promise<Ma
     const grandTotal = D(b.grandTotal);
     const creditedTotal = creditedBy.get(b.id) ?? ZERO;
     const amountPaid = paidBy.get(b.id) ?? ZERO;
-    const netReceivable = Decimal.max(grandTotal.minus(creditedTotal), ZERO);
+    // A cancelled bill is owed nothing.
+    const netReceivable = b.cancellation ? ZERO : Decimal.max(grandTotal.minus(creditedTotal), ZERO);
     const amountDue = netReceivable.minus(amountPaid);
     const status: PaymentStatus = amountDue.lessThanOrEqualTo(0) ? "PAID" : amountPaid.greaterThan(0) ? "PARTIAL" : "UNPAID";
     return [b.id, { billId: b.id, grandTotal, creditedTotal, netReceivable, amountPaid, amountDue, status }];
@@ -51,7 +52,7 @@ export async function listOutstandingBills(db: Db, filter: { customerId?: string
     FROM bills b
     LEFT JOIN (SELECT "billId", SUM("grandTotal") AS total FROM credit_notes GROUP BY "billId") cn ON cn."billId" = b.id
     LEFT JOIN (SELECT "billId", SUM(amount) AS total FROM payment_log GROUP BY "billId") p ON p."billId" = b.id
-    WHERE GREATEST(b."grandTotal" - COALESCE(cn.total, 0), 0) - COALESCE(p.total, 0) > 0
+    WHERE NOT EXISTS (SELECT 1 FROM bill_cancellations bc WHERE bc."billId" = b.id) AND GREATEST(b."grandTotal" - COALESCE(cn.total, 0), 0) - COALESCE(p.total, 0) > 0
       ${filter.customerId ? Prisma.sql`AND b."customerId" = ${filter.customerId}` : Prisma.empty}
     ORDER BY b."billDate" ASC`);
   return rows.map((r) => ({ ...r, grandTotal: D(r.grandTotal), amountDue: D(r.amountDue) }));

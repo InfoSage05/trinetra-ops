@@ -225,6 +225,7 @@ model Bill {
   sourceMetadata    Json?
   idempotencyKey    String            @unique
   createdAt         DateTime          @default(now())
+  cancellation      BillCancellation?
   lineItems         BillLineItem[]
   charges           BillCharge[]
   rateTier          RateTier          @default(B)
@@ -466,4 +467,26 @@ model BillDeletion {
 
   @@index([deletedAt])
   @@map("bill_deletions")
+}
+
+/// One row per failed login, keyed by client IP, used to rate-limit and lock out guessing from one address.
+model LoginFailure {
+  id        String   @id @default(cuid())
+  ip        String
+  createdAt DateTime @default(now())
+
+  @@index([ip, createdAt])
+  @@map("login_failures")
+}
+
+/// A bill is never edited or deleted: cancelling appends one row here. The bill keeps its number forever.
+model BillCancellation {
+  id          String   @id @default(cuid())
+  billId      String   @unique
+  bill        Bill     @relation(fields: [billId], references: [id])
+  reason      String
+  cancelledBy String
+  cancelledAt DateTime @default(now())
+
+  @@map("bill_cancellations")
 }
