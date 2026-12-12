@@ -56,15 +56,15 @@ describe("review fix 2/3: credit notes add up to the invoice", () => {
     await addStock(p.id, "10.00");
     const bill = await createBill(w.owner, {
       customerId: w.customer.id, placeOfSupply: MAHARASHTRA, idempotencyKey: "rf-bill-0002",
-      lines: [{ productId: p.id, quantity: "3", discountAmount: "0.02" }], // taxable 10.00, IGST 0.50
+      lines: [{ productId: p.id, quantity: "3", discountAmount: "0.02" }], // 10.00 inclusive: taxable 9.52, IGST 0.48
     });
-    expect(bill.igstTotal.toString()).toBe("0.5");
+    expect(bill.igstTotal.toString()).toBe("0.48");
     const lineId = bill.lineItems[0].id;
     for (const k of ["a", "b", "c"]) {
       await recordReturn(w.owner, { billId: bill.id, reason: "unit", lines: [{ billLineItemId: lineId, quantity: "1" }], idempotencyKey: `rf-tx-000${k}` });
     }
     const lines = await prisma.creditNoteLine.findMany({ where: { billLineItemId: lineId } });
-    expect(sumDecimals(lines.map((l) => l.igstAmount)).toFixed(2)).toBe("0.50");
+    expect(sumDecimals(lines.map((l) => l.igstAmount)).toFixed(2)).toBe("0.48");
   });
 });
 
@@ -76,7 +76,7 @@ describe("review fix 5: bill list filters before limiting", () => {
     const part = await createBill(owner, { customerId: customer.id, placeOfSupply: "21", idempotencyKey: "lb-bill-0002", lines: line });
     await recordPayment(owner, { billId: part.id, amount: "50", method: "CASH", idempotencyKey: "lb-pay-0001" });
     for (const k of ["3", "4", "5"]) {
-      await createBill(owner, { customerId: customer.id, placeOfSupply: "21", idempotencyKey: `lb-bill-000${k}`, lines: line, initialPayment: { amount: "177", method: "CASH" } });
+      await createBill(owner, { customerId: customer.id, placeOfSupply: "21", idempotencyKey: `lb-bill-000${k}`, lines: line, initialPayment: { amount: "150", method: "CASH" } });
     }
     const onlyUnpaid = await listBills(owner, { status: "UNPAID", take: 2 });
     expect(onlyUnpaid.map((b) => b.id)).toEqual([unpaid.id]);

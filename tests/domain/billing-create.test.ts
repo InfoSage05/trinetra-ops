@@ -19,7 +19,7 @@ describe("createBill", () => {
     });
 
     expect(bill.invoiceNumber).toMatch(/^TC\/\d{4}\/00001$/);
-    expect(bill.grandTotal.toString()).toBe("1770");
+    expect(bill.grandTotal.toString()).toBe("1500");
     expect(bill.customerName).toBe(customer.name);
     expect(bill.supplierGstin).toBe("21AAAAA0000A1ZE");
     expect(await stock(product.id)).toBe("90.00");

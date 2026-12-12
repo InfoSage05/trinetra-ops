@@ -25,20 +25,20 @@ describe("payments", () => {
 
     await recordPayment(owner, { billId: bill.id, ...pay("500", "pay-key-0001") });
     const partial = await getPaymentSummary(prisma, bill.id);
-    expect([partial.status, partial.amountDue.toFixed(2)]).toEqual(["PARTIAL", "1270.00"]);
+    expect([partial.status, partial.amountDue.toFixed(2)]).toEqual(["PARTIAL", "1000.00"]);
 
-    await recordPayment(owner, { billId: bill.id, ...pay("1270", "pay-key-0002", "UPI") });
+    await recordPayment(owner, { billId: bill.id, ...pay("1000", "pay-key-0002", "UPI") });
     const paid = await getPaymentSummary(prisma, bill.id);
     expect([paid.status, paid.amountDue.toFixed(2)]).toEqual(["PAID", "0.00"]);
   });
 
   it("refuses overpayment and over-refund, allows a valid refund", async () => {
     const { owner, bill } = await billOf1770();
-    await expect(recordPayment(owner, { billId: bill.id, ...pay("1771", "pay-key-0003") })).rejects.toThrow(ValidationError);
-    await recordPayment(owner, { billId: bill.id, ...pay("1770", "pay-key-0004") });
-    await expect(recordPayment(owner, { billId: bill.id, ...pay("-1771", "pay-key-0005") })).rejects.toThrow(ValidationError);
+    await expect(recordPayment(owner, { billId: bill.id, ...pay("1501", "pay-key-0003") })).rejects.toThrow(ValidationError);
+    await recordPayment(owner, { billId: bill.id, ...pay("1500", "pay-key-0004") });
+    await expect(recordPayment(owner, { billId: bill.id, ...pay("-1501", "pay-key-0005") })).rejects.toThrow(ValidationError);
     await recordPayment(owner, { billId: bill.id, ...pay("-200", "pay-key-0006"), note: "Refund for 1 damaged unit" });
-    expect((await getPaymentSummary(prisma, bill.id)).amountPaid.toFixed(2)).toBe("1570.00");
+    expect((await getPaymentSummary(prisma, bill.id)).amountPaid.toFixed(2)).toBe("1300.00");
   });
 
   it("returns the original entry for a replayed key", async () => {

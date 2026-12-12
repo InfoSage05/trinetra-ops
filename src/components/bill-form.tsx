@@ -288,7 +288,7 @@ function BillFormInner({ products, businessStateCode, initialCustomer = null, in
             const product = productOf(line);
             const previewIndex = filledLines.findIndex((l) => l.rowId === line.rowId);
             const pl = previewIndex >= 0 ? preview?.lines[previewIndex] : undefined;
-            const money = pl ? { ex: D(pl.taxableValue), cgst: D(pl.cgstAmount), sgst: D(pl.sgstAmount), igst: D(pl.igstAmount) } : estimateLine(product, line, rateTier, placeOfSupply !== businessStateCode);
+            const money = pl ? { ex: D(pl.lineTotal), cgst: D(pl.cgstAmount), sgst: D(pl.sgstAmount), igst: D(pl.igstAmount) } : estimateLine(product, line, rateTier, placeOfSupply !== businessStateCode);
             return (
               <Card key={line.rowId} data-testid="bill-line" onFocusCapture={() => setActiveIndex(index)}>
                 <CardContent className="space-y-3 pt-6">

@@ -28,13 +28,13 @@ describe("reports", () => {
   it("summarises today's sales, dues and pending work for the owner only", async () => {
     const { owner, worker, customer, product } = await setupBillingWorld();
     const bill = await createBill(owner, { customerId: customer.id, placeOfSupply: "21", idempotencyKey: "rep-bill-0001", lines: [{ productId: product.id, quantity: "10" }] });
-    await recordPayment(owner, { billId: bill.id, amount: "770", method: "CASH", idempotencyKey: "rep-pay-0001" });
+    await recordPayment(owner, { billId: bill.id, amount: "500", method: "CASH", idempotencyKey: "rep-pay-0001" });
     const count = await submitStockCount(worker, { productId: product.id, countedQuantity: "85" });
     await recordProduction(worker, { productId: product.id, quantity: "5", idempotencyKey: "rep-prod-0001" });
 
     const dash = await getOwnerDashboard(owner);
     expect(dash.today).toMatchObject({ billCount: 1 });
-    expect(dash.today.salesTotal.toFixed(2)).toBe("1770.00");
+    expect(dash.today.salesTotal.toFixed(2)).toBe("1500.00");
     expect(dash.totalDue.toFixed(2)).toBe("1000.00");
     expect(dash.topDues[0]).toMatchObject({ customerId: customer.id });
 
@@ -45,7 +45,7 @@ describe("reports", () => {
 
   it("lists bills with payment status and filters by status", async () => {
     const { owner, customer, product } = await setupBillingWorld();
-    const paid = await createBill(owner, { customerId: customer.id, placeOfSupply: "21", idempotencyKey: "rep-bill-0002", lines: [{ productId: product.id, quantity: "1" }], initialPayment: { amount: "177", method: "CASH" } });
+    const paid = await createBill(owner, { customerId: customer.id, placeOfSupply: "21", idempotencyKey: "rep-bill-0002", lines: [{ productId: product.id, quantity: "1" }], initialPayment: { amount: "150", method: "CASH" } });
     await createBill(owner, { customerId: customer.id, placeOfSupply: "21", idempotencyKey: "rep-bill-0003", lines: [{ productId: product.id, quantity: "1" }] });
     const unpaid = await listBills(owner, { status: "UNPAID" });
     expect(unpaid).toHaveLength(1);

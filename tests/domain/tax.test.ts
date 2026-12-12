@@ -43,3 +43,26 @@ describe("tax engine", () => {
     expect(s(t.taxableTotal.plus(t.taxTotal).plus(t.roundOff))).toBe(s(t.grandTotal));
   });
 });
+
+describe("GST-inclusive pricing", () => {
+  it("backs GST out of an inclusive line: 10 x 118 at 18% -> taxable 1000, tax 180", () => {
+    const line = computeLine({ quantity: "10", unitPrice: "118", gstRate: "18", priceIncludesGst: true }, false);
+    expect([s(line.taxableValue), s(line.cgstAmount), s(line.sgstAmount), s(line.igstAmount), s(line.lineTotal)])
+      .toEqual(["1000.00", "90.00", "90.00", "0.00", "1180.00"]);
+  });
+
+  it("uses IGST for inter-state inclusive lines and takes discount off the inclusive amount", () => {
+    const line = computeLine({ quantity: "10", unitPrice: "118", discountAmount: "118", gstRate: "18", priceIncludesGst: true }, true);
+    expect([s(line.taxableValue), s(line.igstAmount), s(line.lineTotal)]).toEqual(["900.00", "162.00", "1062.00"]);
+  });
+
+  it("taxable + tax always equals the inclusive amount, and totals follow the lines", () => {
+    const lines = [
+      computeLine({ quantity: "3", unitPrice: "33.33", gstRate: "18", priceIncludesGst: true }, false),
+      computeLine({ quantity: "7", unitPrice: "19.99", gstRate: "12", priceIncludesGst: true }, false),
+    ];
+    for (const l of lines) expect(s(l.taxableValue.plus(l.cgstAmount).plus(l.sgstAmount).plus(l.igstAmount))).toBe(s(l.lineTotal));
+    const t = computeTotals(lines);
+    expect(s(t.taxableTotal.plus(t.taxTotal))).toBe(s(lines[0].lineTotal.plus(lines[1].lineTotal)));
+  });
+});

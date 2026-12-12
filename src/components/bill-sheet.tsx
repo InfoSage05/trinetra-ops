@@ -176,7 +176,7 @@ export function BillSheet({ products, lines, filledLines, preview, charges, onCh
   const rowMoney: (LineMoney | null)[] = lines.map((line) => {
     const filledIndex = filledLines.findIndex((l) => l.rowId === line.rowId);
     const pl = filledIndex >= 0 ? preview?.lines[filledIndex] : undefined;
-    if (pl) return { ex: D(pl.taxableValue), inc: D(pl.lineTotal), cgst: D(pl.cgstAmount), sgst: D(pl.sgstAmount), igst: D(pl.igstAmount) };
+    if (pl) return { ex: D(pl.lineTotal), inc: D(pl.lineTotal), cgst: D(pl.cgstAmount), sgst: D(pl.sgstAmount), igst: D(pl.igstAmount) };
     return estimateLine(products.find((p) => p.id === line.productId), line, rateTier, interState);
   });
   const totalCartons = lines.reduce((s2, l) => {

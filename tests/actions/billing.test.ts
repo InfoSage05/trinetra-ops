@@ -22,7 +22,7 @@ describe("billing actions", () => {
     const { owner, customer, product } = await setupBillingWorld();
     vi.mocked(getSession).mockResolvedValue(owner);
     const result = await previewBillAction({ customerId: customer.id, placeOfSupply: "21", lines: [{ productId: product.id, quantity: "10" }] });
-    expect(result).toMatchObject({ ok: true, data: { grandTotal: "1770", hasShortfall: false } });
+    expect(result).toMatchObject({ ok: true, data: { grandTotal: "1500", hasShortfall: false } });
   });
 
   it("creates the bill once even if Save is pressed twice with the same key", async () => {

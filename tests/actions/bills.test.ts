@@ -17,6 +17,6 @@ describe("bill actions", () => {
 
     expect(await recordPaymentAction({ billId: bill.id, amount: "500", method: "UPI", idempotencyKey: "ui-pay-00000001" })).toMatchObject({ ok: true, data: { amount: "500" } });
     expect(await recordReturnAction({ billId: bill.id, reason: "Damaged", restock: false, lines: [{ billLineItemId: bill.lineItems[0].id, quantity: "1" }], idempotencyKey: "ui-ret-00000001" }))
-      .toMatchObject({ ok: true, data: { grandTotal: "177" } });
+      .toMatchObject({ ok: true, data: { grandTotal: "150" } });
   });
 });
